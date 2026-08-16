@@ -1,0 +1,16 @@
+# Malformed roster used to test validation and error handling.
+# - "Karen Patel" entry is missing an email
+# - "yr3-bits" is not a recognized group key
+# - duplicate email reused across two different names
+yr1-bits:
+  - name: John Smith
+    email: jsmith@student.ca
+  - name: Karen Patel
+  - name: Duplicate Email One
+    email: dupe@student.ca
+  - name: Duplicate Email Two
+    email: dupe@student.ca
+
+yr3-bits:
+  - name: Unexpected Group Member
+    email: unexpected@student.ca

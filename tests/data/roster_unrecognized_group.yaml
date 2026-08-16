@@ -1,0 +1,11 @@
+# Isolated fixture: exactly one problem (an unrecognized top-level group
+# key), so tests can assert this failure mode without another entry
+# earlier in file order masking it. See roster_invalid.yaml for the
+# combined-failures fixture used by the procedural test suite.
+yr1-bits:
+  - name: John Smith
+    email: jsmith@student.ca
+
+yr3-bits:
+  - name: Unexpected Group Member
+    email: unexpected@student.ca

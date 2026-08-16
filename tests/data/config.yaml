@@ -1,0 +1,14 @@
+# Sample config.yaml with the defaults every script reads unless overridden by CLI flags.
+domain: appdev.itas.ca
+smtp_relay: smtp.office365.com
+smtp_port: 587
+archive_path: /mnt/offsite-archive/itas
+mysql_host: 127.0.0.1
+mysql_port: 3306
+docker_socket_path: /var/run/docker.sock
+nginx_config_path: /etc/nginx/conf.d/itas
+archive_retention_years: 2
+max_containers_per_student: 9
+container_cpu_limit: "1.0"
+container_memory_limit: 512m
+container_pids_limit: 100

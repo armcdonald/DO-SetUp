@@ -1,0 +1,98 @@
+name: itas
+
+# Core services every setup needs regardless of which proxy tier is chosen:
+# MySQL (self-hosted, replaces the old managed instance — see DECISIONS.md),
+# Portainer (instructor-only container management), and the Docker socket
+# proxy that scopes student socket access. Combine this file with EITHER
+# docker-compose.nginx-certbot.yml (primary) OR docker-compose.npm.yml
+# (documented alternative for techs) — never both. See infra/README.md.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.nginx-certbot.yml up -d
+#   docker compose -f docker-compose.yml -f docker-compose.npm.yml up -d
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: itas_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    # Bound to loopback only — the provisioning scripts run on the host
+    # itself and connect via 127.0.0.1 (see config.yaml's mysql_host
+    # default); MySQL is never exposed on the public interface.
+    ports:
+      - "127.0.0.1:3306:3306"
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.2
+    container_name: itas_docker_socket_proxy
+    restart: unless-stopped
+    environment:
+      # Broad category allow-list only; per-student container-name scoping
+      # happens above this layer, via the scope files provision_students.py
+      # writes to docker_socket_proxy_scope_dir (see ADMIN-GUIDE.md, "Docker
+      # socket scoping" — the wrapper script students' shells invoke instead
+      # of the raw `docker` CLI reads that scope file and refuses any
+      # command targeting a container outside the student's own prefix
+      # before it ever reaches this proxy).
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      EXEC: 1
+      POST: 1
+      VOLUMES: 0
+      SERVICES: 0
+      SWARM: 0
+      SYSTEM: 0
+      PLUGINS: 0
+      NODES: 0
+      TASKS: 0
+      SECRETS: 0
+      CONFIGS: 0
+      BUILD: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - internal
+    # Never publish this port — it grants Docker API access. Only the
+    # student socket-scoping wrapper (running on the host) talks to it,
+    # over the internal network.
+
+  portainer:
+    image: portainer/portainer-ce:2.42.0-alpine
+    container_name: itas_portainer
+    restart: unless-stopped
+    command: -H unix:///var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    networks:
+      - edge
+    # No ports published here — reached only via the proxy tier's
+    # portainer.{domain} routing (see docker-compose.nginx-certbot.yml or
+    # docker-compose.npm.yml). Enable two-factor auth on the Portainer
+    # admin account the first time you log in — see ADMIN-GUIDE.md.
+
+networks:
+  edge:
+    name: itas_edge
+    driver: bridge
+  internal:
+    name: itas_internal
+    driver: bridge
+    internal: true
+
+volumes:
+  mysql_data:
+    name: itas_mysql_data
+  portainer_data:
+    name: itas_portainer_data

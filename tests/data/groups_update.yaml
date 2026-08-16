@@ -1,0 +1,13 @@
+# Follow-up groups.yaml representing the *next* run against groups.yaml.
+# Used to test --mode update in deprovision_groups_procedural.py:
+# - "pez" loses "Karen Patel" (should lose group MySQL schema access immediately)
+# - "pass" gains "Jane Doe"
+# - "flux" is gone entirely (should be torn down / membership cleared)
+pez:
+  - John Smith
+  - Jane Doe
+
+pass:
+  - Allan Jones
+  - Priya Nair
+  - Jane Doe

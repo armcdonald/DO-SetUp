@@ -1,0 +1,69 @@
+name: itas
+
+# PRIMARY proxy tier, per DESIGN.md ("Proxy / Routing"): containerized
+# nginx + certbot, hand-edited config files. Combine with the core stack:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.nginx-certbot.yml up -d
+#
+# If your techs aren't comfortable hand-editing nginx config, use the
+# documented alternative instead — see docker-compose.npm.yml and
+# infra/README.md ("Choosing a proxy tier"). Don't run both at once; they
+# both want port 443.
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: itas_nginx
+    restart: unless-stopped
+    ports:
+      # Only public-facing port on the whole droplet, per DESIGN.md.
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # itas_config_path (config.yaml's nginx_config_path,
+      # default /etc/nginx/conf.d/itas) is where provision_* scripts'
+      # generated location blocks are meant to be applied — see
+      # ADMIN-GUIDE.md, "Applying generated nginx blocks" for why this is
+      # still a manual copy-in-and-reload step today, not automatic.
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - certbot_www:/var/www/certbot:ro
+      - certbot_certs:/etc/letsencrypt:ro
+    networks:
+      - edge
+    depends_on:
+      - certbot
+    # IMPORTANT: nginx must also be attached to every per-student and
+    # per-group Docker network it proxies to (student_net, groupname_net,
+    # ...) so it can resolve and reach them by container-network DNS name.
+    # Networks are created dynamically as students/groups are provisioned,
+    # so this is a manual step today, run once per new network:
+    #   docker network connect <network_name> itas_nginx
+    # See ADMIN-GUIDE.md, "Connecting new student/group networks to nginx".
+
+  certbot:
+    image: certbot/certbot:v5.7.0
+    container_name: itas_certbot
+    volumes:
+      - certbot_www:/var/www/certbot
+      - certbot_certs:/etc/letsencrypt
+    # DNS-01 is preferred per DESIGN.md (needed for the wildcard cert
+    # anyway, since HTTP-01 can't prove ownership of *.{domain}). This
+    # entrypoint just keeps the container alive so `docker compose exec`
+    # can run one-off certbot commands (initial issuance, renewals);
+    # see ADMIN-GUIDE.md, "Issuing the wildcard certificate" for the
+    # exact DNS-01 (Webnames) and HTTP-01 fallback commands.
+    entrypoint: >
+      /bin/sh -c "trap exit TERM; while :; do certbot renew --quiet; sleep 12h & wait $${!}; done"
+    networks:
+      - edge
+
+networks:
+  edge:
+    external: true
+    name: itas_edge
+
+volumes:
+  certbot_www:
+    name: itas_certbot_www
+  certbot_certs:
+    name: itas_certbot_certs

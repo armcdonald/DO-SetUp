@@ -1,0 +1,23 @@
+# Sample roster for tests. Includes a deliberate username collision
+# (John Smith / Jane Smith -> jsmith / jsmith2) to exercise collision detection.
+yr1-bits:
+  - name: John Smith
+    email: jsmith@student.ca
+  - name: Karen Patel
+    email: kpatel@student.ca
+  - name: Jane Smith
+    email: jsmith.jane@student.ca
+
+yr2-bits:
+  - name: Allan Jones
+    email: ajones@student.ca
+
+yr1-sac:
+  - name: Jane Doe
+    email: jdoe@student.ca
+  - name: Omar Haddad
+    email: ohaddad@student.ca
+
+yr2-sac:
+  - name: Priya Nair
+    email: pnair@student.ca

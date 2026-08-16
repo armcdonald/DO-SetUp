@@ -1,0 +1,9 @@
+# Isolated fixture: exactly one problem (a duplicate email address across
+# two different names), so tests can assert this failure mode without
+# another entry earlier in file order masking it. See roster_invalid.yaml
+# for the combined-failures fixture used by the procedural test suite.
+yr1-bits:
+  - name: Duplicate Email One
+    email: dupe@student.ca
+  - name: Duplicate Email Two
+    email: dupe@student.ca

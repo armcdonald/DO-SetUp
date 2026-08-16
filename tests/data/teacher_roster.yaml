@@ -1,0 +1,6 @@
+# Sample teacher roster - flat list, no group key required.
+teachers:
+  - name: Pat Reynolds
+    email: preynolds@itas.ca
+  - name: Morgan Lee
+    email: mlee@itas.ca

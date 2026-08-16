@@ -1,0 +1,17 @@
+# Sample groups.yaml for tests.
+# - "pez" and "pass" are valid groups, cross-program/year membership
+# - "Jane Smyth" in "flux" is a near-miss of "Jane Smith" -> should trigger a fuzzy match suggestion
+# - "Karen Patel" appears in both "pez" and "flux" -> should be flagged for instructor confirmation
+# - "Omar Haddad" is in the roster but not listed in any group -> should produce a warning, not an error
+pez:
+  - John Smith
+  - Jane Doe
+  - Karen Patel
+
+pass:
+  - Allan Jones
+  - Priya Nair
+
+flux:
+  - Jane Smyth
+  - Karen Patel

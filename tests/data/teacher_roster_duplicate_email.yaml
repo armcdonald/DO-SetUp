@@ -1,0 +1,6 @@
+# Isolated fixture: duplicate email across two different teacher names.
+teachers:
+  - name: Duplicate Email One
+    email: dupe@itas.ca
+  - name: Duplicate Email Two
+    email: dupe@itas.ca

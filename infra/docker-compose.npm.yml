@@ -1,0 +1,53 @@
+name: itas
+
+# ALTERNATIVE proxy tier, documented separately per DESIGN.md ("Proxy /
+# Routing" — "NPM method documented separately for techs"): Nginx Proxy
+# Manager, a web-UI-driven reverse proxy with built-in Let's Encrypt
+# support. Use this instead of docker-compose.nginx-certbot.yml if your
+# techs would rather click through a UI than hand-edit nginx config files
+# and run certbot commands directly. Combine with the core stack:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.npm.yml up -d
+#
+# Trade-off: NPM's UI covers the common cases well, but the path-based
+# routing this project needs (per-student and per-group location blocks
+# added and removed constantly as accounts are provisioned/deprovisioned)
+# means you're still editing "Custom Nginx Configuration" snippets inside
+# NPM's UI for every provisioning run — it doesn't remove the manual step,
+# just changes where you do it. See infra/README.md, "Choosing a proxy
+# tier" for the actual trade-off techs should weigh.
+
+services:
+  npm:
+    image: jc21/nginx-proxy-manager:2.15.1
+    container_name: itas_npm
+    restart: unless-stopped
+    ports:
+      # Only public-facing port on the whole droplet, per DESIGN.md.
+      - "443:443"
+      # NPM's admin UI — bind to loopback and reach it over an SSH tunnel
+      # (`ssh -L 8181:127.0.0.1:81 admin@droplet`) rather than exposing it
+      # publicly. See ADMIN-GUIDE.md, "Accessing the NPM admin UI".
+      - "127.0.0.1:8181:81"
+    environment:
+      DISABLE_IPV6: "true"
+    volumes:
+      - npm_data:/data
+      - npm_letsencrypt:/etc/letsencrypt
+    networks:
+      - edge
+    # Same caveat as the nginx+certbot tier: NPM must be attached to every
+    # per-student/per-group Docker network it proxies to.
+    #   docker network connect <network_name> itas_npm
+    # See ADMIN-GUIDE.md, "Connecting new student/group networks to nginx".
+
+networks:
+  edge:
+    external: true
+    name: itas_edge
+
+volumes:
+  npm_data:
+    name: itas_npm_data
+  npm_letsencrypt:
+    name: itas_npm_letsencrypt

@@ -1,0 +1,42 @@
+# Fixed Portainer server block — per DESIGN.md, this is the one subdomain
+# exception to the otherwise path-based routing scheme.
+#
+# Copy this file to 00-portainer.conf (dropping the .example suffix) after
+# filling in your actual domain, and add a separate DNS A record for
+# portainer.{domain} at Webnames — see ADMIN-GUIDE.md, "One-time / annual
+# infrastructure setup".
+
+server {
+    listen 443 ssl;
+    server_name portainer.appdev.itas.ca;
+
+    ssl_certificate     /etc/letsencrypt/live/appdev.itas.ca/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/appdev.itas.ca/privkey.pem;
+
+    location / {
+        proxy_pass http://itas_portainer:9000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name appdev.itas.ca;
+
+    ssl_certificate     /etc/letsencrypt/live/appdev.itas.ca/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/appdev.itas.ca/privkey.pem;
+
+    # Per-student static sites, per-student container slots, and
+    # per-group integration paths are all appended here by the SA after
+    # each provisioning run (see ../conf.d/itas/ and ADMIN-GUIDE.md,
+    # "Applying generated nginx blocks"). This file only holds the base
+    # server block itself.
+    include /etc/nginx/conf.d/itas/*.conf;
+
+    location / {
+        return 404;
+    }
+}
