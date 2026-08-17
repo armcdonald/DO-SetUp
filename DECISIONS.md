@@ -42,6 +42,36 @@ Every one of these subprocess and library calls uses exceptions for error checki
 
 `config.yaml` is meant to be a plain, shareable file — copied between SAs, checked into version control if useful, read by every script by default. A database root password doesn't belong in a file like that. Instead, `config.yaml` holds the *name* of an environment variable (`mysql_root_password_env`, default `MYSQL_ROOT_PASSWORD`), and every script reads the actual value from the environment at run time. `infra/.env.example` documents the one place this needs to be set for the MySQL container itself; ADMIN-GUIDE.md's one-time setup also has the SA export the same value in the droplet's shell profile so the provisioning scripts can reach it too.
 
+## Why WordPress reuses the student's personal MySQL account instead of a separate credential
+
+Opt-in per-student WordPress (`wordpress: true` in `roster.yaml`, per DESIGN.md
+"Personal dev environment") needs a database and something to connect to it with. The
+tempting design is to give WordPress its own MySQL user, the same way project groups get
+their own dedicated account — but that runs into a real sequencing problem this codebase
+already has to live with: `provision_students.py` and `provision_docker.py` are separate
+script invocations, run in that order per ADMIN-GUIDE.md, and neither persists secrets
+to disk for the other to read (see "Why `config.yaml` never holds the MySQL root
+password," above, for why that's a hard rule here, not an oversight). A WordPress-specific
+password minted during the `provision_docker.py` run would have nowhere safe to go except
+straight into a generated file — exactly the kind of plaintext-secret-on-disk this
+project avoids everywhere else.
+
+The database the student's personal account (`provision_students.py`) already creates a
+wildcard grant on — `GRANT ALL PRIVILEGES ON `` `username\_%` ``.* TO username@%` — already
+covers a `username_wp` database the moment it exists, with zero extra grant statements.
+So `provision_wordpress_db`/`provision_wordpress`/`create_wordpress_database` (procedural/
+OOP/functional respectively) only ever run `CREATE DATABASE IF NOT EXISTS username_wp`.
+The generated `docker-compose.yml` template points `WORDPRESS_DB_USER` at the student's
+own username and leaves `WORDPRESS_DB_PASSWORD` as a placeholder for the student to fill
+in from the credentials email they already received — one credential per student, not
+two, and no new secret-handling surface to get wrong.
+
+The one place this costs something: WordPress's database access is exactly as broad as
+the student's own (anything under `username_%`), not scoped to `username_wp` alone.
+That's an accepted tradeoff, not an oversight — the wildcard grant already gives the
+student that reach directly, so a WordPress-specific credential wouldn't actually narrow
+what's reachable from inside their own containers, only add a second password to manage.
+
 ## Why a shared `src/core/` package instead of each paradigm importing from `src/procedural/`
 
 I decided to create three versions of the script: procedural, OOP, and functional.The three versions are independent implementations of the same design.I did this with the idea that, if they work, I could show students how to use the same design in different paradigms. The functional paradigm is the one I am least familiar with, so I only created one of the scripts in that paradigm.

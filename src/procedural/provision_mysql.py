@@ -211,6 +211,30 @@ def provision_personal_db(username, config, dry_run=False):
     return {"username": username, "db_name": db_name, "password": password}
 
 
+def provision_wordpress_db(username, config, dry_run=False):
+    """Provision the dedicated database for a student's opt-in WordPress instance.
+
+    Only creates "username_wp" — no separate MySQL user or grant is issued,
+    since the student's personal account already holds a wildcard grant on
+    "username_%" (from provision_personal_db / create_mysql_user_and_db),
+    which already covers this database the moment it exists.
+
+    Args:
+        username: The student's username.
+        config: Merged config dict.
+        dry_run: If True, skip all side effects.
+
+    Returns:
+        Dict with the created database name (unless dry_run).
+    """
+    db_name = f"{username}_wp"
+    if dry_run:
+        return {"username": username, "db_name": db_name, "dry_run": True}
+
+    create_mysql_database(db_name, config)
+    return {"username": username, "db_name": db_name}
+
+
 def provision_shared_db(dbname, grant_to, config, dry_run=False):
     """Provision a shared, read-only database.
 

@@ -34,27 +34,36 @@ from src.functional.docker_ops import (
     generate_instruction_sheet,
     generate_nginx_container_blocks,
     generate_nginx_group_block,
+    generate_nginx_wordpress_block,
+    generate_wordpress_compose,
 )
-from src.functional.mysql_ops import create_group_mysql_account, grant_group_mysql_access
+from src.functional.mysql_ops import (
+    create_group_mysql_account,
+    create_wordpress_database,
+    grant_group_mysql_access,
+)
 
 # --------------------------------------------------------------------------
 # Pure core: roster/groups data in, immutable plan data out. No I/O here.
 # --------------------------------------------------------------------------
 
 
-def build_personal_plan(username):
+def build_personal_plan(username, wordpress=False):
     """Build the (pure, immutable) provisioning plan for one student's Docker environment.
 
     Args:
         username: The student's username.
+        wordpress: Whether this student is flagged "wordpress: true" in
+            roster.yaml — not every student needs an instance.
 
     Returns:
-        An immutable plan dict: {"username", "network", "slots"}.
+        An immutable plan dict: {"username", "network", "slots", "wordpress"}.
     """
     return {
         "username": username,
         "network": f"{username}_net",
         "slots": tuple(CONTAINER_SLOTS),
+        "wordpress": wordpress,
     }
 
 
@@ -72,7 +81,7 @@ def _accumulate_personal_plan(accumulator, roster_entry):
     plans_so_far, existing_usernames = accumulator
     first_name, _, last_name = roster_entry["name"].partition(" ")
     username = generate_username(first_name, last_name or first_name, existing_usernames)
-    plan = build_personal_plan(username)
+    plan = build_personal_plan(username, wordpress=roster_entry.get("wordpress", False))
     return (plans_so_far + (plan,), existing_usernames | {username})
 
 
@@ -178,12 +187,22 @@ def apply_personal_plan(plan, config=None):
         config: Merged config dict.
 
     Returns:
-        The same plan dict, returned for convenience when chaining.
+        A new dict — the plan, plus "wordpress_db" when `plan["wordpress"]`
+        is True. Never mutates the plan passed in.
     """
     create_docker_network(plan["network"])
     generate_nginx_container_blocks(plan["username"], plan["slots"], config)
-    generate_instruction_sheet(plan["username"], plan["slots"], config)
-    return plan
+    generate_instruction_sheet(
+        plan["username"], plan["slots"], config, wordpress=plan["wordpress"]
+    )
+
+    if not plan["wordpress"]:
+        return plan
+
+    create_wordpress_database(plan["username"], config)
+    generate_nginx_wordpress_block(plan["username"], config)
+    generate_wordpress_compose(plan["username"], config)
+    return {**plan, "wordpress_db": f"{plan['username']}_wp"}
 
 
 def apply_group_plan(plan, config=None):

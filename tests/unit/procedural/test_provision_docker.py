@@ -37,6 +37,56 @@ class TestProvisionPersonal(unittest.TestCase):
         args, _ = mock_nginx.call_args
         self.assertEqual(len(args[1]) if len(args) > 1 else 9, 9)
 
+    @patch("src.procedural.provision_docker.generate_instruction_sheet")
+    @patch("src.procedural.provision_docker.generate_nginx_container_blocks")
+    @patch("src.procedural.provision_docker.create_docker_network")
+    def test_wordpress_off_by_default(self, mock_create_net, mock_nginx, mock_sheet):
+        """A student with no "wordpress" flag gets no WordPress instance."""
+        result = pd.provision_personal("jsmith", config={})
+        self.assertFalse(result["wordpress"])
+        self.assertNotIn("wordpress_db", result)
+
+    @patch("src.procedural.provision_docker.generate_wordpress_compose")
+    @patch("src.procedural.provision_docker.generate_nginx_wordpress_block")
+    @patch("src.procedural.provision_docker.provision_wordpress_db")
+    @patch("src.procedural.provision_docker.generate_instruction_sheet")
+    @patch("src.procedural.provision_docker.generate_nginx_container_blocks")
+    @patch("src.procedural.provision_docker.create_docker_network")
+    def test_wordpress_opt_in_provisions_dedicated_db_and_routing(
+        self, mock_create_net, mock_nginx, mock_sheet, mock_wp_db, mock_wp_nginx, mock_wp_compose
+    ):
+        """A student flagged for WordPress gets "username_wp" plus its own routing."""
+        result = pd.provision_personal("jsmith", config={}, wordpress=True)
+        mock_wp_db.assert_called_once_with("jsmith", {})
+        mock_wp_nginx.assert_called_once_with("jsmith", {})
+        mock_wp_compose.assert_called_once_with("jsmith", {})
+        self.assertEqual(result["wordpress_db"], "jsmith_wp")
+
+    @patch("src.procedural.provision_docker.generate_instruction_sheet")
+    @patch("src.procedural.provision_docker.generate_nginx_container_blocks")
+    @patch("src.procedural.provision_docker.create_docker_network")
+    def test_wordpress_dry_run_makes_no_calls(self, mock_create_net, mock_nginx, mock_sheet):
+        """Dry run previews the wordpress flag without touching MySQL or Docker."""
+        result = pd.provision_personal("jsmith", config={}, wordpress=True, dry_run=True)
+        mock_create_net.assert_not_called()
+        self.assertTrue(result["wordpress"])
+        self.assertNotIn("wordpress_db", result)
+
+
+class TestGenerateWordpressCompose(unittest.TestCase):
+    """Tests for provision_docker.generate_wordpress_compose."""
+
+    def test_uses_plain_compose_resource_keys_not_swarm_deploy(self):
+        """Resource limits use plain `cpus`/`mem_limit`/`pids_limit`, not `deploy.resources`."""
+        text = pd.generate_wordpress_compose("jsmith", config={})
+        self.assertIn("mem_limit", text)
+        self.assertNotIn("deploy", text)
+
+    def test_points_at_dedicated_wordpress_database(self):
+        """The template's WORDPRESS_DB_NAME is the student's "username_wp" database."""
+        text = pd.generate_wordpress_compose("jsmith", config={})
+        self.assertIn("jsmith_wp", text)
+
 
 class TestCrossReferenceGroups(unittest.TestCase):
     """Tests for provision_docker.cross_reference_groups."""

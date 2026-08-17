@@ -27,6 +27,25 @@ class TestProvisionPersonalDb(unittest.TestCase):
         self.assertEqual(result["password"], "s3cret")
 
 
+class TestProvisionWordpressDb(unittest.TestCase):
+    """Tests for provision_mysql.provision_wordpress_db."""
+
+    @patch("src.procedural.provision_mysql.create_mysql_database")
+    def test_creates_username_wp_database_only(self, mock_create_db):
+        """WordPress gets "username_wp" — no separate MySQL user or grant."""
+        result = pm.provision_wordpress_db("jsmith", config={})
+        mock_create_db.assert_called_once_with("jsmith_wp", {})
+        self.assertEqual(result["db_name"], "jsmith_wp")
+
+    @patch("src.procedural.provision_mysql.create_mysql_database")
+    def test_dry_run_skips_database_creation(self, mock_create_db):
+        """Dry run previews the database name without creating anything."""
+        result = pm.provision_wordpress_db("jsmith", config={}, dry_run=True)
+        mock_create_db.assert_not_called()
+        self.assertEqual(result["db_name"], "jsmith_wp")
+        self.assertTrue(result["dry_run"])
+
+
 class TestProvisionSharedDb(unittest.TestCase):
     """Tests for provision_mysql.provision_shared_db."""
 

@@ -192,6 +192,21 @@ class MySQLAccount:
         self._grant_wildcard_privileges(f"{self._username}_%")
         return {"username": self._username, "db_name": db_name, "password": self._password}
 
+    def provision_wordpress(self):
+        """Create the dedicated database for this account's opt-in WordPress instance.
+
+        Only creates "username_wp" — no separate MySQL user or grant, since
+        this account's own wildcard grant on "username_%" (from
+        provision_personal()) already covers this database the moment it
+        exists.
+
+        Returns:
+            Dict with the created database name.
+        """
+        db_name = f"{self._username}_wp"
+        self._create_database(db_name)
+        return {"username": self._username, "db_name": db_name}
+
     def provision_shared(self, db_name, grant_to):
         """Create a shared, read-only database and grant access to it.
 

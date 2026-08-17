@@ -32,6 +32,14 @@ class TestMySQLAccount(unittest.TestCase):
         self.assertEqual(result["password"], "s3cret")
         self.assertEqual(account.password, "s3cret")
 
+    @patch.object(MySQLAccount, "_create_database")
+    def test_provision_wordpress_creates_dedicated_db_only(self, mock_create_db):
+        """provision_wordpress() creates "username_wp" — no user or grant call."""
+        account = MySQLAccount("jsmith")
+        result = account.provision_wordpress()
+        mock_create_db.assert_called_once_with("jsmith_wp")
+        self.assertEqual(result["db_name"], "jsmith_wp")
+
     @patch.object(MySQLAccount, "_grant_select_only")
     @patch.object(MySQLAccount, "_create_database")
     def test_provision_shared_grants_select_only(self, mock_create_db, mock_grant):

@@ -57,3 +57,5 @@ class RosterEntryModel(BaseModel):
     name: str
     email: EmailStr
     ssh_public_key: Optional[str] = None
+    #: Opt-in per DESIGN.md — not every student needs a WordPress instance.
+    wordpress: bool = False

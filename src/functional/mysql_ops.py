@@ -49,6 +49,27 @@ def create_group_mysql_account(groupname, config=None):
     return password
 
 
+def create_wordpress_database(username, config=None):
+    """Create the dedicated database for a student's opt-in WordPress instance.
+
+    Only creates "username_wp" — no separate MySQL user or grant, since
+    the student's personal account (provisioned by provision_students.py)
+    already holds a wildcard grant on "username_%" that covers this
+    database the moment it exists.
+
+    Args:
+        username: The student's username.
+        config: Merged config dict.
+
+    Returns:
+        The created database name.
+    """
+    db_name = f"{username}_wp"
+    identifier = _quote_identifier(db_name, label="database name")
+    execute(f"CREATE DATABASE IF NOT EXISTS {identifier};", config=config)
+    return db_name
+
+
 def grant_group_mysql_access(member_name, groupname, config=None):
     """Grant an individual group member access to the group's MySQL schema.
 

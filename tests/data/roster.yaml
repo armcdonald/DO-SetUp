@@ -5,6 +5,7 @@ yr1-bits:
     email: jsmith@student.ca
   - name: Karen Patel
     email: kpatel@student.ca
+    wordpress: true
   - name: Jane Smith
     email: jsmith.jane@student.ca
 

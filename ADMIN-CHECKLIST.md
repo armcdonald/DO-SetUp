@@ -24,14 +24,16 @@ Quick-reference checklist to accompany [ADMIN-GUIDE.md](ADMIN-GUIDE.md). Use tha
 ## Start of term
 
 - [ ] `roster.yaml` prepared with all four group keys (`yr1-bits`, `yr2-bits`, `yr1-sac`, `yr2-sac`)
+- [ ] `wordpress: true` added to any student entry that needs a WordPress instance (opt-in, off by default)
 - [ ] Separate teacher roster file prepared
 - [ ] `uv run src/procedural/provision_students.py --dry-run` reviewed — no unexpected collisions
 - [ ] `uv run src/procedural/provision_students.py` run for real
 - [ ] `uv run src/procedural/provision_teachers.py` run
 - [ ] `uv run src/procedural/provision_docker.py --mode personal` run
 - [ ] Each new student's `username_net` connected to the nginx/NPM container (`docker network connect`)
-- [ ] Generated nginx blocks copied into `infra/nginx/conf.d/itas/` and nginx reloaded
+- [ ] Generated nginx blocks copied into `infra/nginx/conf.d/itas/` and nginx reloaded (including each WordPress-flagged student's `~username/wp/` block)
 - [ ] Spot-checked one student's instruction sheet and confirmed SSH login works and container URLs resolve
+- [ ] If any student was flagged for WordPress: confirmed their `username_wp` database exists and `~username/wp/` resolves
 
 ## Per-assignment (project groups)
 

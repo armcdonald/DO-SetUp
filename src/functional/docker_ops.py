@@ -24,6 +24,11 @@ from src.core.identifiers import assert_safe_identifier
 #: Container slots every student's personal environment gets, per DESIGN.md.
 CONTAINER_SLOTS = tuple(f"c{n}" for n in range(1, 10))
 
+#: Internal port for a student's opt-in WordPress instance — deliberately
+#: outside the c1-c9 range so it doesn't cost the student one of their nine
+#: general-purpose container slots.
+WORDPRESS_PORT = 8010
+
 
 def create_docker_network(network_name):
     """Create a Docker network, tolerating "already exists" for idempotency.
@@ -61,13 +66,14 @@ def generate_nginx_container_blocks(username, slots, config=None):
     )
 
 
-def generate_instruction_sheet(username, slots, config=None):
+def generate_instruction_sheet(username, slots, config=None, wordpress=False):
     """Render the per-student instruction sheet (network, ports, examples).
 
     Args:
         username: The student's username.
         slots: Iterable of container slot names.
         config: Merged config dict; reads `domain`.
+        wordpress: If True, append this student's WordPress instance to the sheet.
 
     Returns:
         Plain-text instruction sheet content.
@@ -77,7 +83,73 @@ def generate_instruction_sheet(username, slots, config=None):
     for slot in slots:
         port = 8000 + int(slot[1:])
         lines.append(f"  {slot}: internal port {port} -> https://{domain}/~{username}/{slot}/")
+    if wordpress:
+        lines.append(
+            f"  wordpress: internal port {WORDPRESS_PORT} -> "
+            f"https://{domain}/~{username}/wp/"
+        )
     return "\n".join(lines)
+
+
+def generate_nginx_wordpress_block(username, config=None):
+    """Render the nginx location block routing a student's WordPress instance.
+
+    Args:
+        username: The student's username.
+        config: Merged config dict (unused; kept for a consistent
+            signature with the rest of this module's renderers).
+
+    Returns:
+        The rendered nginx config text.
+    """
+    return (
+        f"location ~ ^/~{username}/wp/ {{ "
+        f"proxy_pass http://{username}_net:{WORDPRESS_PORT}/; }}"
+    )
+
+
+def generate_wordpress_compose(username, config=None):
+    """Render the docker-compose.yml template for a student's WordPress instance.
+
+    Points WordPress at the "username_wp" database (see
+    mysql_ops.create_wordpress_database) using the student's own personal
+    MySQL account — no separate WordPress credential is generated. The
+    student fills in the password from their original credentials email;
+    it's never written into this template.
+
+    Resource limits use plain compose keys (`cpus`/`mem_limit`/
+    `pids_limit`), not `deploy.resources`, since the latter is a
+    swarm-only construct — see DESIGN.md's note on that exact confusion.
+
+    Args:
+        username: The student's username.
+        config: Merged config dict; reads `mysql_host` and the container
+            resource limit keys.
+
+    Returns:
+        The rendered docker-compose.yml text.
+    """
+    config = config or {}
+    compose = {
+        "services": {
+            "wordpress": {
+                "image": "wordpress:latest",
+                "networks": [f"{username}_net"],
+                "ports": [f"{WORDPRESS_PORT}:80"],
+                "environment": {
+                    "WORDPRESS_DB_HOST": config.get("mysql_host", "127.0.0.1"),
+                    "WORDPRESS_DB_NAME": f"{username}_wp",
+                    "WORDPRESS_DB_USER": username,
+                    "WORDPRESS_DB_PASSWORD": "<your MySQL password from your credentials email>",
+                },
+                "cpus": config.get("container_cpu_limit", "1.0"),
+                "mem_limit": config.get("container_memory_limit", "512m"),
+                "pids_limit": config.get("container_pids_limit", 100),
+            }
+        },
+        "networks": {f"{username}_net": {"external": True}},
+    }
+    return yaml.safe_dump(compose, sort_keys=False)
 
 
 def generate_nginx_group_block(groupname, config=None):

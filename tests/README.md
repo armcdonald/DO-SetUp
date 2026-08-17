@@ -61,7 +61,7 @@ uv run robot --outputdir /tmp/robot-results tests/robot/
 
 ## Test data (`tests/data/`)
 
-- `roster.yaml` — a clean sample roster covering all four Unix groups, including a deliberate username collision (John Smith / Jane Smith → `jsmith` / `jsmith2`)
+- `roster.yaml` — a clean sample roster covering all four Unix groups, including a deliberate username collision (John Smith / Jane Smith → `jsmith` / `jsmith2`) and one student (Karen Patel / `kpatel`) flagged `wordpress: true`, the only entry with that opt-in set, for exercising WordPress provisioning without giving every fixture student one
 - `roster_invalid.yaml` — all three roster problems combined in one file (missing email, unrecognized group key, duplicate email) — used by the procedural suite, which only asserts that *some* validation error is raised
 - `roster_unrecognized_group.yaml` / `roster_duplicate_email.yaml` — the unrecognized-group-key and duplicate-email cases isolated into their own files, so `tests/unit/core/test_roster.py` can assert on which specific failure fired without file order masking one behind another
 - `teacher_roster.yaml` — sample teacher roster

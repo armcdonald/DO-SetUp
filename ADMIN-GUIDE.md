@@ -88,7 +88,7 @@ Do this once per year, or when standing up a fresh droplet/VM. Every command in 
 
 Everything in this section and below runs as plain `uv run ...` commands at the regular shell prompt — no `docker compose` needed unless a step says so.
 
-1. **Prepare `roster.yaml`.** One entry per student under the correct group key (`yr1-bits`, `yr2-bits`, `yr1-sac`, `yr2-sac`), each with `name` and `email`. Prepare a separate teacher roster file (name + email, no group key).
+1. **Prepare `roster.yaml`.** One entry per student under the correct group key (`yr1-bits`, `yr2-bits`, `yr1-sac`, `yr2-sac`), each with `name` and `email`. Add `wordpress: true` to an entry if that student needs a WordPress instance — it's opt-in per student, off by default, so most entries won't need it. Prepare a separate teacher roster file (name + email, no group key).
 2. **Dry-run student provisioning:**
    ```
    uv run src/procedural/provision_students.py --roster roster.yaml --dry-run
@@ -107,13 +107,13 @@ Everything in this section and below runs as plain `uv run ...` commands at the 
    ```
    uv run src/procedural/provision_docker.py --mode personal --roster roster.yaml
    ```
-   This creates each student's isolated `username_net` Docker network and generates (but does not yet apply — see the note below) their nginx container-routing blocks and instruction sheet.
+   This creates each student's isolated `username_net` Docker network and generates (but does not yet apply — see the note below) their nginx container-routing blocks and instruction sheet. Students flagged `wordpress: true` in `roster.yaml` also get a `username_wp` MySQL database (created immediately, not just generated), an nginx block for `{domain}/~username/wp/`, and a generated `docker-compose.yml` WordPress template — see DESIGN.md ("MySQL", "Provisioning Scripts").
 6. **Connect each new student network to nginx**, so nginx can actually reach the containers on it (see [`infra/README.md`](infra/README.md), "Known manual steps" — this isn't automated yet):
    ```
    docker network connect jsmith_net itas_nginx
    ```
    Repeat for each student's `username_net`, or script a loop over the roster.
-7. **Apply the generated nginx blocks.** `provision_docker.py`'s output includes each student's location block text; copy it into a file under `infra/nginx/conf.d/itas/` (create the directory if it doesn't exist yet) and reload nginx:
+7. **Apply the generated nginx blocks.** `provision_docker.py`'s output includes each student's location block text (plus a WordPress block for any student flagged `wordpress: true`); copy it into a file under `infra/nginx/conf.d/itas/` (create the directory if it doesn't exist yet) and reload nginx:
    ```
    docker compose -f infra/docker-compose.yml -f infra/docker-compose.nginx-certbot.yml exec nginx nginx -s reload
    ```
@@ -172,6 +172,7 @@ Two separate things happen at term boundary: continuing students move up a year,
 ## 5. Common maintenance tasks
 
 - **Add a late-enrolling student:** add them to `roster.yaml` and re-run `uv run src/procedural/provision_students.py` and `uv run src/procedural/provision_docker.py` — both are idempotent (big word of the day), so existing students are left alone. Don't forget steps 2.6–2.7 (connect network to nginx, apply the nginx block) for the new student only.
+- **Add WordPress to an existing student:** set `wordpress: true` on that student's `roster.yaml` entry and re-run `uv run src/procedural/provision_docker.py --mode personal --roster roster.yaml` — idempotent, so nothing else about them changes. Apply the newly generated `{domain}/~username/wp/` nginx block the same way as step 2.7, then reload nginx.
 - **Rotate a student's SSH key:** re-run `uv run src/procedural/provision_students.py` for that student's roster entry with the new key; the validator still only accepts `ssh-ed25519` or `ssh-rsa` and rejects anything that looks like a private key.
 - **Grant a shared or seeded database:**
   ```

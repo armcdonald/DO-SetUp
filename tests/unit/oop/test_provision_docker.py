@@ -11,7 +11,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from src.oop.classes import DockerNetwork, DockerProvisioner, Group
+from src.oop.classes import DockerNetwork, DockerProvisioner, Group, MySQLAccount
 from src.oop.classes.nginx_config import NginxConfig
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "data")
@@ -92,15 +92,40 @@ class TestDockerProvisioner(unittest.TestCase):
         self.assertIn("Jane Smyth", unrecognized_names)
 
     @patch("src.oop.classes.docker_network.create_network")
+    @patch.object(NginxConfig, "render_wordpress_compose")
+    @patch.object(NginxConfig, "render_wordpress_block")
+    @patch.object(MySQLAccount, "provision_wordpress")
     @patch.object(NginxConfig, "render_instruction_sheet")
     @patch.object(NginxConfig, "render_personal_blocks")
     def test_provision_personal_creates_one_network_per_student(
-        self, mock_nginx_blocks, mock_sheet, mock_create_net
+        self, mock_nginx_blocks, mock_sheet, mock_wp_db, mock_wp_block, mock_wp_compose,
+        mock_create_net,
     ):
         """Personal mode creates one Docker network per student in the roster."""
         provisioner = DockerProvisioner(config={})
         results = provisioner.provision_personal(ROSTER)
         self.assertEqual(mock_create_net.call_count, len(results))
+
+    @patch("src.oop.classes.docker_network.create_network")
+    @patch.object(NginxConfig, "render_wordpress_compose")
+    @patch.object(NginxConfig, "render_wordpress_block")
+    @patch.object(MySQLAccount, "provision_wordpress")
+    @patch.object(NginxConfig, "render_instruction_sheet")
+    @patch.object(NginxConfig, "render_personal_blocks")
+    def test_provision_personal_provisions_wordpress_for_flagged_students_only(
+        self, mock_nginx_blocks, mock_sheet, mock_wp_db, mock_wp_block, mock_wp_compose,
+        mock_create_net,
+    ):
+        """Only roster entries flagged "wordpress: true" get a WordPress instance."""
+        provisioner = DockerProvisioner(config={})
+        results = provisioner.provision_personal(ROSTER)
+        wp_results = [r for r in results if r["wordpress"]]
+        self.assertEqual(len(wp_results), 1)
+        self.assertEqual(wp_results[0]["username"], "kpatel")
+        self.assertEqual(wp_results[0]["wordpress_db"], "kpatel_wp")
+        mock_wp_db.assert_called_once()
+        mock_wp_block.assert_called_once()
+        mock_wp_compose.assert_called_once()
 
     @patch.object(Group, "_create_deploy_key")
     @patch.object(Group, "grant_member_access")

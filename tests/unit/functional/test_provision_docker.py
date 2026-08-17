@@ -34,6 +34,16 @@ class TestBuildPersonalPlan(unittest.TestCase):
         plan = fd.build_personal_plan("jsmith")
         self.assertIsInstance(plan["slots"], tuple)
 
+    def test_wordpress_defaults_to_false(self):
+        """A plan built with no explicit flag has no WordPress instance."""
+        plan = fd.build_personal_plan("jsmith")
+        self.assertFalse(plan["wordpress"])
+
+    def test_wordpress_flag_is_preserved_in_the_plan(self):
+        """A plan built with wordpress=True carries that through unchanged."""
+        plan = fd.build_personal_plan("jsmith", wordpress=True)
+        self.assertTrue(plan["wordpress"])
+
 
 class TestBuildPersonalPlans(unittest.TestCase):
     """Tests for provision_docker.build_personal_plans (pure, from a real roster)."""
@@ -56,6 +66,16 @@ class TestBuildPersonalPlans(unittest.TestCase):
         usernames = [p["username"] for p in plans]
         self.assertIn("jsmith", usernames)
         self.assertIn("jsmith2", usernames)
+
+    def test_wordpress_flag_carried_from_roster_entry(self):
+        """Only the roster entry flagged "wordpress: true" (Karen Patel) gets a plan for it."""
+        from src.procedural.provision_students import load_roster
+
+        roster = load_roster(ROSTER)
+        plans = fd.build_personal_plans(roster)
+        wp_plans = [p for p in plans if p["wordpress"]]
+        self.assertEqual(len(wp_plans), 1)
+        self.assertEqual(wp_plans[0]["username"], "kpatel")
 
 
 class TestCrossReferenceGroups(unittest.TestCase):
@@ -112,6 +132,38 @@ class TestApplyPersonalPlan(unittest.TestCase):
         fd.apply_personal_plan(plan, config={})
         mock_create_net.assert_called_once_with("jsmith_net")
 
+    @patch("src.functional.provision_docker.generate_wordpress_compose")
+    @patch("src.functional.provision_docker.generate_nginx_wordpress_block")
+    @patch("src.functional.provision_docker.create_wordpress_database")
+    @patch("src.functional.provision_docker.generate_instruction_sheet")
+    @patch("src.functional.provision_docker.generate_nginx_container_blocks")
+    @patch("src.functional.provision_docker.create_docker_network")
+    def test_wordpress_plan_provisions_dedicated_db_and_routing(
+        self, mock_create_net, mock_nginx, mock_sheet, mock_wp_db, mock_wp_block, mock_wp_compose
+    ):
+        """Applying a WordPress-flagged plan creates "username_wp" and its own routing."""
+        plan = fd.build_personal_plan("jsmith", wordpress=True)
+        result = fd.apply_personal_plan(plan, config={})
+        mock_wp_db.assert_called_once_with("jsmith", {})
+        mock_wp_block.assert_called_once_with("jsmith", {})
+        mock_wp_compose.assert_called_once_with("jsmith", {})
+        self.assertEqual(result["wordpress_db"], "jsmith_wp")
+
+    @patch("src.functional.provision_docker.generate_wordpress_compose")
+    @patch("src.functional.provision_docker.generate_nginx_wordpress_block")
+    @patch("src.functional.provision_docker.create_wordpress_database")
+    @patch("src.functional.provision_docker.generate_instruction_sheet")
+    @patch("src.functional.provision_docker.generate_nginx_container_blocks")
+    @patch("src.functional.provision_docker.create_docker_network")
+    def test_apply_does_not_mutate_the_input_plan(
+        self, mock_create_net, mock_nginx, mock_sheet, mock_wp_db, mock_wp_block, mock_wp_compose
+    ):
+        """apply_personal_plan returns a new dict rather than mutating the plan passed in."""
+        plan = fd.build_personal_plan("jsmith", wordpress=True)
+        original = dict(plan)
+        fd.apply_personal_plan(plan, config={})
+        self.assertEqual(plan, original)
+
 
 class TestApplyGroupPlan(unittest.TestCase):
     """Tests for provision_docker.apply_group_plan (the I/O edge)."""
@@ -152,6 +204,13 @@ class TestRun(unittest.TestCase):
         result = fd.run("personal", roster_path=ROSTER, dry_run=True)
         self.assertIn("plans", result)
         self.assertTrue(len(result["plans"]) > 0)
+
+    def test_personal_dry_run_carries_wordpress_flag_from_roster(self):
+        """A student flagged "wordpress: true" in roster.yaml carries that into their plan."""
+        result = fd.run("personal", roster_path=ROSTER, dry_run=True)
+        wp_plans = [p for p in result["plans"] if p["wordpress"]]
+        self.assertEqual(len(wp_plans), 1)
+        self.assertEqual(wp_plans[0]["username"], "kpatel")
 
     def test_group_mode_dry_run_includes_cross_reference(self):
         """Group mode's dry run includes the cross-reference report when a roster is given."""

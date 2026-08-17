@@ -6,8 +6,9 @@ from src.core.roster import load_roster
 from src.core.text_matching import fuzzy_match
 
 from .docker_network import DockerNetwork
-from .nginx_config import NginxConfig
 from .group import Group
+from .mysql_account import MySQLAccount
+from .nginx_config import NginxConfig
 
 
 class DockerProvisioner:
@@ -41,7 +42,9 @@ class DockerProvisioner:
             dry_run: If True, preview only.
 
         Returns:
-            List of per-student result dicts.
+            List of per-student result dicts. Includes "wordpress_db" for
+            students flagged "wordpress: true" in roster.yaml, unless
+            dry_run.
         """
         roster = load_roster(roster_path)
         existing_usernames = set()
@@ -52,14 +55,20 @@ class DockerProvisioner:
                 first_name, _, last_name = entry["name"].partition(" ")
                 username = generate_username(first_name, last_name or first_name, existing_usernames)
                 existing_usernames.add(username)
+                wordpress = entry.get("wordpress", False)
 
                 network = DockerNetwork(username, config=self._config)
                 nginx = NginxConfig(username, config=self._config)
-                result = {"username": username, "network": network.name}
+                result = {"username": username, "network": network.name, "wordpress": wordpress}
                 if not dry_run:
                     network.create()
                     nginx.render_personal_blocks()
-                    nginx.render_instruction_sheet()
+                    nginx.render_instruction_sheet(wordpress=wordpress)
+                    if wordpress:
+                        MySQLAccount(username, config=self._config).provision_wordpress()
+                        nginx.render_wordpress_block()
+                        nginx.render_wordpress_compose()
+                        result["wordpress_db"] = f"{username}_wp"
                 results.append(result)
 
         return results

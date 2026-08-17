@@ -27,6 +27,14 @@ class TestLoadRoster(unittest.TestCase):
         for key in VALID_ROSTER_KEYS:
             self.assertIn(key, roster)
 
+    def test_wordpress_flag_defaults_false_and_honours_opt_in(self):
+        """The per-entry "wordpress" flag defaults to False and is preserved when set."""
+        roster = load_roster(ROSTER)
+        karen = next(e for e in roster["yr1-bits"] if e["name"] == "Karen Patel")
+        john = next(e for e in roster["yr1-bits"] if e["name"] == "John Smith")
+        self.assertTrue(karen["wordpress"])
+        self.assertFalse(john["wordpress"])
+
     def test_unrecognized_group_key_is_rejected(self):
         """A group key outside VALID_ROSTER_KEYS (e.g. "yr3-bits") is rejected."""
         with self.assertRaises(ValueError) as ctx:
